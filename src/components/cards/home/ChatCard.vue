@@ -21,6 +21,7 @@ const c = homeController
     :permission="c.currentPermission.value"
     :thinking-steps="c.agentThinkingSteps.value"
     :tool-calls="c.agentToolCalls.value"
+    :streaming-text="c.streamingText.value"
     :runs-for-composer="c.runs.value"
     @update:draft="c.updateDraft($event)"
     @update:mode="c.updateMode($event)"
