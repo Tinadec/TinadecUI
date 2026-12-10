@@ -11,6 +11,7 @@
 
 // --- Pure TS engine core ---
 export * from './types'
+export * from './spatial'
 export * from './commands'
 export * from './reducer'
 export * from './undoStack'
@@ -26,4 +27,9 @@ export * from './dockDrop'
 // --- Persistence ---
 export * from './persistence/types'
 export * from './persistence/layerStore'
-export * from './persistence/migrate'
+
+export * from './spatialLayout'
+export * from './spatialRouting'
+export * from './spatialFractionalIndex'
+export * from './spatialDocument'
+export * from './spatialSmartGuides'

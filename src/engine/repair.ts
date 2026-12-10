@@ -1,3 +1,4 @@
+import { repairSpace } from './spatial'
 import type {
   PersistedCardInstance,
   UieColumn,
@@ -39,11 +40,23 @@ function clampWidth(w: unknown, fallback: number): number {
 
 /** Float pages keep an 8px window-edge gap; app pages stay flush. */
 function defaultEdgeInset(pageId: UiePageId): number {
-  return pageId === 'home' || pageId === 'settings' || pageId === 'market' ? 8 : 0
+  return pageId === 'home'
+    || pageId === 'board'
+    || pageId === 'projectHub'
+    || pageId === 'settings'
+    || pageId === 'companionCenter'
+    ? 8
+    : 0
 }
 
 function isValidPageId(p: unknown): p is UiePageId {
-  return p === 'home' || p === 'settings' || p === 'market' || p === 'code' || p === 'debug'
+  return p === 'home'
+    || p === 'board'
+    || p === 'projectHub'
+    || p === 'settings'
+    || p === 'code'
+    || p === 'debug'
+    || p === 'companionCenter'
 }
 
 function repairStack(
@@ -220,7 +233,8 @@ export function repairLayout(
     cards[id] = {
       id,
       descriptorId: i.descriptorId,
-      title: typeof i.title === 'string' && i.title ? i.title : descriptor?.defaultTitle ?? i.descriptorId,
+      // An empty title is kept: it means "no name of its own", and the tab shows the card type's name.
+      title: typeof i.title === 'string' ? i.title : descriptor?.defaultTitle ?? '',
       ...(typeof i.x === 'number' && Number.isFinite(i.x) ? { x: Math.max(0, Math.round(i.x)) } : {}),
       ...(typeof i.y === 'number' && Number.isFinite(i.y) ? { y: Math.max(0, Math.round(i.y)) } : {}),
       ...(typeof i.w === 'number' && Number.isFinite(i.w) ? { w: Math.max(1, Math.round(i.w)) } : {}),
@@ -300,6 +314,10 @@ export function repairLayout(
 
   return {
     version: 1,
+    ...(typeof r.presetRevision === 'number' && Number.isFinite(r.presetRevision)
+      ? { presetRevision: Math.round(r.presetRevision) }
+      : {}),
+    ...(r.space && repairSpace(r.space) ? { space: repairSpace(r.space) } : {}),
     revision,
     pageId,
     columnOrder,

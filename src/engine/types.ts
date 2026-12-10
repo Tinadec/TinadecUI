@@ -9,7 +9,7 @@ import type { Component } from 'vue'
 // so every part can be unit-tested without mounting components.
 // ---------------------------------------------------------------------------
 
-export type UiePageId = 'home' | 'settings' | 'market' | 'code' | 'debug'
+export type UiePageId = 'home' | 'board' | 'projectHub' | 'settings' | 'code' | 'debug' | 'companionCenter'
 export type UieSlotId = 'left' | 'center' | 'right'
 /** secondary only exists when a column is vertically split. */
 export type UieStackId = 'primary' | 'secondary'
@@ -36,7 +36,15 @@ export type CardTitlebarMode = 'hidden' | 'minimal' | 'full'
 
 /** Versioned, pure-data layout snapshot. version:1 is fixed for this round. */
 export interface UieLayoutSnapshot {
+  /** Optional session canvas branch; old column snapshots remain version 1. */
+  space?: import('./spatial').SpatialLayout
   version: 1
+  /**
+   * Which authored layout produced this snapshot (see `PRESET_REVISIONS`). A stored snapshot whose
+   * revision is older than the page's current one is replaced by the preset: without it a page that
+   * was redesigned keeps showing the old arrangement forever, because presets only affect installs.
+   */
+  presetRevision?: number
   /** Monotonic counter for optimistic concurrency (expectedRevision checks). */
   revision: number
   pageId: UiePageId
@@ -45,9 +53,9 @@ export interface UieLayoutSnapshot {
   /** instanceId -> instance. Cards not in any stack are still listed here. */
   cards: Record<string, PersistedCardInstance>
   focusedCardId: string | null
-  /** Column gap (px). home/settings = 8, market = 1. */
+  /** Column gap (px). home/settings/market = 8. */
   gap: number
-  /** Window-edge inset (px). home/settings = 8 (float pages); market/code/debug = 0 (app pages, flush to edges). */
+  /** Window-edge inset (px). home/settings/market = 8 (float pages); code/debug = 0 (app pages, flush to edges). */
   edgeInset: number
 }
 

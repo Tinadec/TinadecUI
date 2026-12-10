@@ -31,6 +31,8 @@ export interface UndoStack {
   pushRedo(record: UndoRecord): void
   /** Clear redo entries (after a fresh mutation). */
   clearRedo(): void
+  /** Drop all history (the layout was swapped for a different page/project). */
+  clear(): void
   undoCount(): number
   redoCount(): number
 }
@@ -59,13 +61,19 @@ export function createUndoStack(limit: number = UNDO_LIMIT): UndoStack {
       return undo.pop()
     },
     popRedo() {
-      return redo.pop()
+      const record = redo.pop()
+      if (record) undo.push(record)
+      return record
     },
     pushRedo(record) {
       redo.push(record)
       if (redo.length > limit) redo = redo.slice(redo.length - limit)
     },
     clearRedo() {
+      redo = []
+    },
+    clear() {
+      undo = []
       redo = []
     },
     undoCount() {

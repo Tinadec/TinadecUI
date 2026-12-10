@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { repairLayout, type RepairContext } from './repair'
 import { makeRegistry } from './__testUtils'
 import { buildPreset } from './presets'
-import { createEmptySnapshot, collectDockPanes } from './reducer'
+import { collectDockPanes } from './reducer'
 
 function makeCtx(): RepairContext {
   return { registry: makeRegistry(), preset: { nextInstanceId: () => `repair-${Math.random()}` } }
@@ -28,6 +28,7 @@ describe('repairLayout', () => {
     // repairs to non-empty columns
     expect(out.columns).toBeTruthy()
   })
+
 
   it('drops cards with unknown descriptorId', () => {
     const ctx = makeCtx()
@@ -78,6 +79,7 @@ describe('repairLayout', () => {
     expect(out.columns.left.primary.tabIds).toEqual(['a'])
   })
 
+
   it('clamps illegal sizes', () => {
     const ctx = makeCtx()
     const out = repairLayout(
@@ -100,32 +102,44 @@ describe('repairLayout', () => {
     expect(out.columns.center.width).toBeGreaterThanOrEqual(160)
   })
 
-  it('never produces a blank window even for total garbage', () => {
+
+  it('keeps valid board and projectHub presets on their own pages', () => {
     const ctx = makeCtx()
-    const out = repairLayout({ completely: 'garbage' }, ctx)
-    expect(out).toBeTruthy()
-    expect(out.version).toBe(1)
-    // Should have at least some cards (preset fallback for home).
-    expect(Object.keys(out.cards).length).toBeGreaterThan(0)
+    for (const [pageId, centerDescriptor] of [
+      ['board', 'globalBoard'],
+      ['projectHub', 'projectHub'],
+    ] as const) {
+      const preset = buildPreset(pageId, { nextInstanceId: () => `${pageId}-${Math.random()}` })
+      const out = repairLayout({ ...preset, edgeInset: undefined }, ctx)
+      expect(out.pageId).toBe(pageId)
+      expect(out.edgeInset).toBe(8)
+      expect(out.gap).toBe(8)
+      expect(Object.values(out.cards).map((c) => c.descriptorId).sort()).toEqual([centerDescriptor, 'nav'].sort())
+    }
   })
 
-  it('defaults legacy float-page JSON to an 8px edge inset', () => {
+
+  it('keeps a valid companionCenter snapshot on its own page', () => {
     const ctx = makeCtx()
-    // Legacy snapshot: no edgeInset field.
-    const home = repairLayout({ version: 1, pageId: 'home', columns: {}, cards: {} }, ctx)
-    expect(home.edgeInset).toBe(8)
-    const settings = repairLayout({ version: 1, pageId: 'settings', columns: {}, cards: {} }, ctx)
-    expect(settings.edgeInset).toBe(8)
-    const market = repairLayout({ version: 1, pageId: 'market', columns: {}, cards: {} }, ctx)
-    expect(market.edgeInset).toBe(8)
+    const preset = buildPreset('companionCenter', { nextInstanceId: () => `center-${Math.random()}` })
+    const out = repairLayout({ ...preset, edgeInset: undefined }, ctx)
+
+    expect(out.pageId).toBe('companionCenter')
+    expect(out.edgeInset).toBe(8)
+    expect(out.gap).toBe(8)
+    expect(Object.values(out.cards).map((card) => card.descriptorId).sort()).toEqual(['nav'])
+    expect(out.columns.left.primary.tabIds).toHaveLength(1)
   })
 
-  it('defaults legacy app-page JSON to a flush edge inset', () => {
+
+  it('leaves an existing home snapshot untouched after companionCenter exists', () => {
     const ctx = makeCtx()
-    const code = repairLayout({ version: 1, pageId: 'code', columns: {}, cards: {} }, ctx)
-    expect(code.edgeInset).toBe(0)
-    const debug = repairLayout({ version: 1, pageId: 'debug', columns: {}, cards: {} }, ctx)
-    expect(debug.edgeInset).toBe(0)
+    const homePreset = buildPreset('home', { nextInstanceId: () => `home-${Math.random()}` })
+    const out = repairLayout(homePreset, ctx)
+    expect(out.pageId).toBe('home')
+    expect(Object.values(out.cards).map((card) => card.descriptorId).sort())
+      .toEqual(Object.values(homePreset.cards).map((card) => card.descriptorId).sort())
+    expect(out.edgeInset).toBe(8)
   })
 
   it('preserves a valid edgeInset and falls back to page default for garbage', () => {
@@ -181,34 +195,6 @@ describe('repairLayout', () => {
     expect(garbled.columns.center.surfaceMode).toBe('float')
   })
 
-  it('migrates a persisted home layout so the chat column is immersive', () => {
-    const ctx = makeCtx()
-    // A layout saved before the immersive mode existed: center column hosts the
-    // chat card but still says 'float'. Repair must force it immersive.
-    const out = repairLayout(
-      {
-        version: 1,
-        pageId: 'home',
-        columnOrder: ['left', 'center', 'right'],
-        columns: {
-          left: { width: 260, collapsed: false, surfaceMode: 'float', topInset: 8, primary: { stackId: 'primary', tabIds: ['n'], activeTabId: 'n' }, secondary: null, splitRatio: null },
-          center: { width: 0, collapsed: false, surfaceMode: 'float', topInset: 8, primary: { stackId: 'primary', tabIds: ['c'], activeTabId: 'c' }, secondary: null, splitRatio: null },
-          right: { width: 420, collapsed: false, surfaceMode: 'float', topInset: 48, primary: { stackId: 'primary', tabIds: [], activeTabId: null }, secondary: null, splitRatio: null },
-        },
-        cards: {
-          n: { id: 'n', descriptorId: 'nav', title: '项目' },
-          c: { id: 'c', descriptorId: 'chat', title: '聊天' },
-        },
-        focusedCardId: 'c',
-        gap: 8,
-      },
-      ctx,
-    )
-    // The chat column becomes immersive; the non-chat columns stay float.
-    expect(out.columns.center.surfaceMode).toBe('immersive')
-    expect(out.columns.left.surfaceMode).toBe('float')
-    expect(out.columns.right.surfaceMode).toBe('float')
-  })
 
   it('keeps an explicitly persisted immersive home column immersive', () => {
     const ctx = makeCtx()

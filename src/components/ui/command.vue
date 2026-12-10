@@ -20,7 +20,7 @@ const props = defineProps<Props>()
       <Search class="mr-2 h-4 w-4 shrink-0 opacity-50" />
       <input
         class="flex h-10 w-full rounded-md bg-[var(--surface-input)] py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        placeholder="Type a command or search..."
+        :placeholder="'Type a command or search...'"
       />
     </div>
     <div class="max-h-[300px] overflow-y-auto overflow-x-hidden">

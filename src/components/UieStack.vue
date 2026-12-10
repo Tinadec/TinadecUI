@@ -1,29 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import {
-  Activity,
-  Bot,
-  ChevronsLeft,
-  GitBranch,
-  Globe,
-  Layers3,
-  ShieldCheck,
-  Stethoscope,
-  TerminalSquare,
-  type LucideIcon,
-} from '@lucide/vue'
+import { Combine, Globe, type LucideIcon } from '@lucide/vue'
 import UieCardHost from './UieCardHost.vue'
 import BrowserTabBar from './BrowserTabBar.vue'
 import { useI18n } from 'vue-i18n'
+import { useCardTitle } from './cardTitle'
+import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui'
 import { useUie } from './useUie'
 import { usePanelStyles } from '@/composables/usePanelStyles'
+import { useFeaturePanelMaximize } from '@/composables/useFeaturePanelMaximize'
 import { useResponsiveMode, useTabLabelMode } from '@/composables/useElementSize'
 import { useDockDrag, type DockDropTarget } from '@/composables/useDockDrag'
 import { dropZoneToSplit } from '../engine/dockDrop'
-import {
-  descriptorForDetachedType,
-  useDetachedTabs,
-} from '@/composables/useDetachedTabs'
+import { useDetachedTabs } from '@/composables/useDetachedTabs'
+import { featureIconFor } from './cards/home/featureCatalog'
 import type {
   PersistedCardInstance,
   StackGeometry,
@@ -53,11 +43,12 @@ const props = defineProps<{
   canRestore?: boolean
 }>()
 
-const wb = useUie()
+const uie = useUie()
 const { t } = useI18n()
+const cardTitle = useCardTitle()
 
-// The stack is a single material root (like the old ContextPanel / .sidebar /
-// .conversation). Tab bar and content share one continuous surface.
+// The stack is a single material root. Tab bar and content share one continuous
+// surface owned by the UIE stack.
 const { getPanelStyle, getPanelDataAttributes } = usePanelStyles()
 
 // Immersive stacks (Home chat column) are transparent: the root carries no
@@ -76,8 +67,8 @@ const materialStyle = computed(() => {
 const materialAttrs = computed(() => getPanelDataAttributes())
 
 // The feature panel is the stack that hosts the pinned homePicker card (the
-// Home grid). It gets the full browser-style tab chrome from 2b4377c7's
-// ContextPanel; all other stacks keep the minimal tab bar.
+// Home grid). It gets the full browser-style tab chrome; other stacks keep the
+// minimal tab bar.
 const isFeaturePanel = computed(() =>
   props.instances.some((i) => i.descriptorId === 'homePicker'),
 )
@@ -92,7 +83,19 @@ const isMainPane = computed(() => props.paneMain === true || isFeaturePanel.valu
 const isSplitPane = computed(() => !!props.paneId && !isMainPane.value)
 const showTabBar = computed(() => isMainPane.value || isSplitPane.value || props.instances.length > 1)
 
-// ---- Feature-panel responsive modes (ported from ContextPanel) ----
+const panelMaximize = useFeaturePanelMaximize()
+const canMaximizePanel = computed(
+  () => isMainPane.value && uie.pageId.value === 'home' && props.slotId === 'right',
+)
+const isPanelMaximized = computed(
+  () => canMaximizePanel.value && panelMaximize.maximized.value,
+)
+function togglePanelMaximize() {
+  if (!canMaximizePanel.value) return
+  panelMaximize.toggleMaximize()
+}
+
+// ---- Feature-panel responsive modes ----
 const panelRef = ref<HTMLElement | null>(null)
 const { mode: responsiveMode, isCompact } = useResponsiveMode(panelRef)
 
@@ -108,49 +111,44 @@ const tabLabelMode = useTabLabelMode(
 )
 
 const stackClass = computed(() => ({
-  'wb-stack--app': props.surfaceMode === 'app',
-  'wb-stack--immersive': props.surfaceMode === 'immersive',
-  'wb-stack--resizing': !!props.resizing,
-  // Responsive classes mirror the legacy .float-panel.mode-* / .tab-labels-*
-  // hooks; styles.css has matching .wb-stack selectors.
+  'uie-stack--app': props.surfaceMode === 'app',
+  'uie-stack--immersive': props.surfaceMode === 'immersive',
+  'uie-stack--resizing': !!props.resizing,
+  // UIE-specific responsive hooks; styles.css has matching .uie-stack selectors.
   'mode-compact': isFeaturePanel.value && isCompact.value,
   'mode-ultra': isFeaturePanel.value && responsiveMode.value === 'ultra',
-  'tab-labels-hidden': isFeaturePanel.value && tabLabelMode.value === 'hidden',
   'tab-labels-active-only': isFeaturePanel.value && tabLabelMode.value === 'active-only',
 }))
 
-// ---- Tab icons (descriptorId -> icon; 'preview' matches the detached type) ----
-const FEATURE_ICONS: Record<string, LucideIcon> = {
-  agent: Bot,
-  terminal: TerminalSquare,
-  git: GitBranch,
-  approval: ShieldCheck,
-  orchestration: Layers3,
-  browser: Globe,
-  preview: Globe,
-  events: Activity,
-  doctor: Stethoscope,
-}
-
+// ---- Tab icons (descriptorId -> shared feature-catalog icon) ----
 function iconFor(descriptorId: string): LucideIcon {
-  return FEATURE_ICONS[descriptorId] ?? Globe
+  return featureIconFor(descriptorId, Globe)
 }
 
 // ---- Dispatch helpers ----
 function activate(instanceId: string) {
-  wb.bus.dispatch({
-    command: { type: 'activateCard', scope: wb.scope.value, instanceId },
+  uie.bus.dispatch({
+    command: { type: 'activateCard', scope: uie.scope.value, instanceId },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
 function close(instanceId: string) {
-  wb.bus.dispatch({
-    command: { type: 'closeCard', scope: wb.scope.value, instanceId },
+  uie.bus.dispatch({
+    command: { type: 'closeCard', scope: uie.scope.value, instanceId },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
+}
+
+/** Close a non-pinned stack tab with the conventional middle-click gesture. */
+function closeOnAuxClick(event: MouseEvent, instance: PersistedCardInstance) {
+  if (event.button !== 1) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (instance.id === homeInstance.value?.id) return
+  close(instance.id)
 }
 
 function goHome() {
@@ -160,15 +158,15 @@ function goHome() {
 
 function collapse() {
   if (!props.slotId) return
-  wb.bus.dispatch({
+  uie.bus.dispatch({
     command: {
       type: 'collapseColumn',
-      scope: wb.scope.value,
+      scope: uie.scope.value,
       slotId: props.slotId,
       collapsed: true,
     },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
@@ -182,26 +180,36 @@ function focusDetached(windowId: number) {
  * open tab and just activate it); browser/terminal allow multiple instances.
  */
 function openFeature(descriptorId: string) {
-  wb.bus.dispatch({
+  uie.bus.dispatch({
     command: {
       type: 'openCard',
-      scope: wb.scope.value,
+      scope: uie.scope.value,
       descriptorId,
       slotId: props.slotId,
     },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
 // ---- Dock drag source (shared with BrowserTabBar + split panes) ----
 const dockDrag = useDockDrag()
 
+function preventMiddleMouseDown(event: MouseEvent) {
+  if (event.button === 1) {
+    event.preventDefault()
+  }
+}
+
 /**
  * Start an in-window dock drag from a tab. Only the main pane supports
  * floating-window detach; split panes stay in-window (split/merge only).
  */
 function startDockDrag(event: MouseEvent, instance: PersistedCardInstance) {
+  if (event.button === 1) {
+    event.preventDefault()
+    return
+  }
   if (event.button !== 0) return
   if (instance.id === homeInstance.value?.id) return
   const target = event.target as HTMLElement
@@ -223,23 +231,23 @@ function startDockDrag(event: MouseEvent, instance: PersistedCardInstance) {
 /** Commit a dock drop: center → merge tab into pane, edge → split the pane. */
 function handleDockDrop(target: DockDropTarget, tabId: string) {
   if (target.zone === 'center') {
-    wb.bus.dispatch({
+    uie.bus.dispatch({
       command: {
         type: 'moveCardToDockPane',
-        scope: wb.scope.value,
+        scope: uie.scope.value,
         instanceId: tabId,
         toPaneId: target.paneId,
       },
       source: 'user',
-      expectedRevision: wb.snapshot.value.revision,
+      expectedRevision: uie.snapshot.value.revision,
     })
     return
   }
   const { dir, place } = dropZoneToSplit(target.zone)
-  wb.bus.dispatch({
+  uie.bus.dispatch({
     command: {
       type: 'splitDockPane',
-      scope: wb.scope.value,
+      scope: uie.scope.value,
       slotId: props.slotId ?? 'right',
       paneId: target.paneId,
       dir,
@@ -247,36 +255,36 @@ function handleDockDrop(target: DockDropTarget, tabId: string) {
       instanceId: tabId,
     },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
 /** Merge this split pane back into the main pane. */
 function mergeIntoMain() {
   if (!props.slotId || !props.paneId) return
-  wb.bus.dispatch({
+  uie.bus.dispatch({
     command: {
       type: 'mergeDockPane',
-      scope: wb.scope.value,
+      scope: uie.scope.value,
       slotId: props.slotId,
       paneId: props.paneId,
     },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
 /** Restore the whole dock back to a single stack (from the main pane). */
 function restoreDock() {
   if (!props.slotId) return
-  wb.bus.dispatch({
+  uie.bus.dispatch({
     command: {
       type: 'mergeDockColumn',
-      scope: wb.scope.value,
+      scope: uie.scope.value,
       slotId: props.slotId,
     },
     source: 'user',
-    expectedRevision: wb.snapshot.value.revision,
+    expectedRevision: uie.snapshot.value.revision,
   })
 }
 
@@ -284,7 +292,8 @@ function restoreDock() {
 async function detachTab(instanceId: string) {
   const inst = props.instances.find((i) => i.id === instanceId)
   if (!inst) return
-  const ok = await detached.detach(inst, inst.state)
+  // The floating window is named in the app's language, like the tab it came from.
+  const ok = await detached.detach({ ...inst, title: cardTitle(inst) }, inst.state)
   if (ok) close(instanceId)
 }
 
@@ -294,18 +303,18 @@ let unsubscribeDetached: (() => void) | null = null
 onMounted(() => {
   if (!isFeaturePanel.value) return
   unsubscribeDetached = detached.bind((data) => {
-    wb.bus.dispatch({
+    uie.bus.dispatch({
       command: {
         type: 'openCard',
-        scope: wb.scope.value,
-        descriptorId: descriptorForDetachedType(data.type),
+        scope: uie.scope.value,
+        descriptorId: data.type,
         slotId: props.slotId,
         title: data.title,
         state: data.state,
         instanceId: data.tabId,
       },
       source: 'user',
-      expectedRevision: wb.snapshot.value.revision,
+      expectedRevision: uie.snapshot.value.revision,
     })
   })
 })
@@ -316,10 +325,10 @@ onUnmounted(() => {
 })
 </script>
 
-<template vapor>
+<template>
   <div
     ref="panelRef"
-    class="wb-stack"
+    class="uie-stack"
     :class="stackClass"
     :style="{
       left: `${geometry.x}px`,
@@ -340,6 +349,8 @@ onUnmounted(() => {
       :slot-id="slotId"
       :pane-id="paneId"
       :can-restore="canRestore"
+      :page-id="uie.pageId.value"
+      :maximized="isPanelMaximized"
       @home="goHome"
       @activate="activate"
       @close="close"
@@ -349,20 +360,22 @@ onUnmounted(() => {
       @open-panel="openFeature"
       @dock-drop="handleDockDrop"
       @restore-dock="restoreDock"
+      @toggle-maximize="togglePanelMaximize"
     />
 
     <!-- Split dock pane: minimal browser-style tab bar + merge-into-main -->
-    <div v-else-if="isSplitPane && showTabBar" class="browser-tab-bar wb-stack-tabbar">
+    <div v-else-if="isSplitPane && showTabBar" class="browser-tab-bar uie-stack-tabbar">
       <button
         v-for="inst in instances"
         :key="inst.id"
         class="browser-tab"
         :class="{ active: stack.activeTabId === inst.id, 'tab-dragging': dockDrag.isDraggingTab(inst.id) }"
-        :title="inst.title"
+        :title="cardTitle(inst)"
         @click="activate(inst.id)"
         @mousedown="startDockDrag($event, inst)"
+        @auxclick="closeOnAuxClick($event, inst)"
       >
-        <span class="browser-tab-label">{{ inst.title }}</span>
+        <span class="browser-tab-label">{{ cardTitle(inst) }}</span>
         <span
           v-if="inst.id !== stack.activeTabId"
           class="browser-tab-close"
@@ -371,26 +384,40 @@ onUnmounted(() => {
           ×
         </span>
       </button>
-      <button
-        class="wb-dock-merge-btn"
-        :title="t('context.mergePanel')"
-        @click="mergeIntoMain"
-      >
-        <ChevronsLeft :size="12" />
-      </button>
+      <TooltipProvider :delay-duration="300">
+        <TooltipRoot>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              class="uie-dock-merge-btn"
+              :aria-label="t('context.mergePanel')"
+              @click="mergeIntoMain"
+            >
+              <Combine :size="16" aria-hidden="true" />
+            </button>
+          </TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent side="bottom" align="end" :side-offset="6" class="uie-action-tooltip">
+              {{ t('context.mergePanel') }}
+            </TooltipContent>
+          </TooltipPortal>
+        </TooltipRoot>
+      </TooltipProvider>
     </div>
 
     <!-- Other stacks: minimal browser-style tab bar for multi-card stacks -->
-    <div v-else-if="showTabBar" class="browser-tab-bar wb-stack-tabbar">
+    <div v-else-if="showTabBar" class="browser-tab-bar uie-stack-tabbar">
       <button
         v-for="inst in instances"
         :key="inst.id"
         class="browser-tab"
         :class="{ active: stack.activeTabId === inst.id }"
-        :title="inst.title"
+        :title="cardTitle(inst)"
         @click="activate(inst.id)"
+        @mousedown="preventMiddleMouseDown"
+        @auxclick="closeOnAuxClick($event, inst)"
       >
-        <span class="browser-tab-label">{{ inst.title }}</span>
+        <span class="browser-tab-label">{{ cardTitle(inst) }}</span>
         <span
           v-if="inst.id !== stack.activeTabId"
           class="browser-tab-close"
@@ -402,7 +429,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Card hosts — all mounted, visibility toggles only -->
-    <div class="wb-stack-body">
+    <div class="uie-stack-body">
       <UieCardHost
         v-for="inst in instances"
         :key="inst.id"
@@ -415,37 +442,42 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.wb-stack {
+.uie-stack {
   position: absolute;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  transition: left 0.25s cubic-bezier(0.2, 0, 0, 1), width 0.25s cubic-bezier(0.2, 0, 0, 1);
+  transition:
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* While the column is being dragged, snap geometry (matches .float-panel.resizing). */
-.wb-stack--resizing {
+/* While the column is being dragged, snap geometry. */
+.uie-stack--resizing {
   transition: none !important;
 }
 
 /* Float-panel look (Left/Right): rounded, background + subtle border for island-style elevation */
-.wb-stack:not(.wb-stack--app):not(.wb-stack--immersive) {
+.uie-stack:not(.uie-stack--app):not(.uie-stack--immersive) {
   background: var(--surface-section);
   border: 1px solid var(--border-card);
   border-radius: 12px;
   /* Conditional shadow: only when surface mode is not immersive */
   box-shadow: var(--shadow-card-subtle);
-  transition: box-shadow 0.2s ease;
+  transition:
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
 }
 
 /* Hover elevation for floating panels */
-.wb-stack:not(.wb-stack--app):not(.wb-stack--immersive):hover {
+.uie-stack:not(.uie-stack--app):not(.uie-stack--immersive):hover {
   box-shadow: var(--shadow-card-hover);
 }
 
 /* Connected app look (Market/Code): no rounding, no border, continuous surface. */
-.wb-stack--app {
+.uie-stack--app {
   background: var(--bg-primary);
   border: none;
   border-radius: 0;
@@ -455,24 +487,25 @@ onUnmounted(() => {
 /* Immersive zone (Home chat center column): transparent so page background shows through.
    User's global material setting controls backdrop-filter on inner objects.
    NO background color here — the conversation area is truly invisible. */
-.wb-stack--immersive {
+.uie-stack--immersive {
   background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
 
-.wb-stack-tabbar {
+.uie-stack-tabbar {
   flex-shrink: 0;
 }
 
 /* Merge-into-main button on split panes — compact icon matching the tab bar. */
-.wb-dock-merge-btn {
+.uie-dock-merge-btn {
   display: grid;
   place-items: center;
   align-self: center;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
   margin-left: 2px;
   border: none;
   border-radius: 6px;
@@ -482,15 +515,32 @@ onUnmounted(() => {
   transition: background 0.15s, color 0.15s;
 }
 
-.wb-dock-merge-btn:hover {
+.uie-dock-merge-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.uie-dock-merge-btn:hover {
   color: var(--text-primary);
   background: var(--surface-hover);
 }
 
-.wb-stack-body {
+.uie-stack-body {
   flex: 1;
   min-height: 0;
   position: relative;
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uie-stack,
+  .uie-stack:not(.uie-stack--app):not(.uie-stack--immersive) {
+    transition: none !important;
+  }
+}
+
+:global([data-reduced-motion='true']) .uie-stack,
+:global([data-reduced-motion='true']) .uie-stack:not(.uie-stack--app):not(.uie-stack--immersive) {
+  transition: none !important;
 }
 </style>

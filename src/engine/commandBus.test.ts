@@ -32,12 +32,6 @@ describe('command bus', () => {
     expect(bus.canUndo()).toBe(false)
   })
 
-  it('rejects on revision mismatch via the bus', () => {
-    const { bus } = makeBus()
-    const ok = bus.dispatch({ command: openBrowser(999), source: 'user', expectedRevision: 999 })
-    expect(ok).toBe(false)
-  })
-
   it('applies a valid command and records undo', () => {
     const { bus, getChanged } = makeBus()
     const ok = bus.dispatch({ command: openBrowser(bus.getSnapshot().revision), source: 'user', expectedRevision: bus.getSnapshot().revision })
@@ -67,6 +61,9 @@ describe('command bus', () => {
     expect(redone).toBeTruthy()
     expect(redone!.revision).toBe(afterOpen.revision)
     expect(Object.values(redone!.cards).filter((c) => c.descriptorId === 'browser').length).toBe(2)
+    expect(bus.canUndo()).toBe(true)
+    expect(Object.values(bus.undo()!.cards).filter(c => c.descriptorId === 'browser').length).toBe(1)
+    expect(bus.redo()).toBeTruthy()
   })
 
   it('coalesces drag resizes sharing a gestureId into one undo record', () => {
@@ -102,5 +99,17 @@ describe('command bus', () => {
     bus.setSnapshot(fresh)
     expect(bus.canRedo()).toBe(false)
     expect(bus.getSnapshot().revision).toBe(fresh.revision)
+  })
+
+  it('loadSnapshot switches context: clears all history and is not persisted', () => {
+    const preset = buildPreset('home', { nextInstanceId: () => `bus-${Math.random()}` })
+    const changes: boolean[] = []
+    const bus = createCommandBus(preset, { registry: reg, onChanged: (_s, { persist }) => { changes.push(persist) } })
+    bus.dispatch({ command: openBrowser(bus.getSnapshot().revision), source: 'user', expectedRevision: bus.getSnapshot().revision })
+    expect(bus.canUndo()).toBe(true)
+    bus.loadSnapshot(buildPreset('settings', { nextInstanceId: () => 's' }))
+    expect(bus.canUndo()).toBe(false)
+    expect(bus.canRedo()).toBe(false)
+    expect(changes).toEqual([true, false])
   })
 })

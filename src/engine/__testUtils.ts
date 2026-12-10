@@ -41,6 +41,8 @@ export function makeRegistry(): CardRegistry {
   reg.register(makeCard('nav', { singleton: true, closable: false, movable: false }))
   reg.register(makeCard('chat', { singleton: true, closable: false }))
   reg.register(makeCard('homePicker', { singleton: true }))
+  reg.register(makeCard('live-digest', { singleton: true }))
+  reg.register(makeCard('trajectory', { singleton: true }))
   reg.register(makeCard('git'))
   reg.register(makeCard('approval'))
   reg.register(makeCard('orchestration'))
@@ -48,9 +50,12 @@ export function makeRegistry(): CardRegistry {
   reg.register(makeCard('doctor'))
   reg.register(makeCard('browser', { singleton: false }))
   reg.register(makeCard('agent'))
-  reg.register(makeCard('terminal', { singleton: false }))
+  reg.register(makeCard('terminal', { singleton: true }))
   reg.register(makeCard('settingsNav', { singleton: true, movable: false, closable: false, detachable: false }))
   reg.register(makeCard('settingsContent', { singleton: true, movable: false, closable: false, detachable: false }))
+  reg.register(makeCard('globalBoard', { singleton: true, movable: false, closable: false, detachable: false }))
+  reg.register(makeCard('projectHub', { singleton: true, movable: false, closable: false, detachable: false }))
+  reg.register(makeCard('boardTaskInspector', { singleton: true, movable: true, closable: true, detachable: true }))
   return reg
 }
 

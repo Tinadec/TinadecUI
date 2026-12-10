@@ -13,9 +13,11 @@ import {
   UiChart,
   UiCheckbox,
   UiCollapsible,
+  UiColorField,
   UiCommand,
   UiDropdownMenu,
   UiInput,
+  UiIslandCard,
   UiLabel,
   UiMenubar,
   UiPagination,
@@ -23,6 +25,7 @@ import {
   UiProgress,
   UiScrollArea,
   UiSelect,
+  UiSelectField,
   UiSeparator,
   UiSheet,
   UiSkeleton,
@@ -104,6 +107,9 @@ const popOpen = ref(false)
 const collapsibleOpen = ref(true)
 const tooltipVal = ref('')
 const chartActive = ref(false)
+const selectFieldVal = ref('monochrome')
+const colorSat = ref(4)
+const colorLight = ref(10)
 </script>
 
 
@@ -140,14 +146,15 @@ const chartActive = ref(false)
           <span class="chat-shimmer">Shadcn-style primitives</span>
         </h1>
         <p class="mt-3 max-w-2xl text-[var(--text-secondary)]">
-          由 TinadecOffice 桌面端打磨而来的 Vue 组件原语，双层设计 token（shadcn HSL + Codex 语义变量），
-          5 个组件为 Vapor SFC（Vue 3.6 RC 运行时），其余为经典运行时。
+          与 TinadecOffice 最新纯黑白单色（Monochrome Zinc）规范同步的 Vue 组件原语库，双层设计 Token（shadcn + Tinadec 语义变量），
+          包含统一控件高度、发丝边界、悬浮岛卡片与克制动效。
         </p>
         <div class="mt-4 flex flex-wrap gap-2">
           <UiBadge variant="default">Vue 3.6</UiBadge>
           <UiBadge variant="secondary">Tailwind v4</UiBadge>
-          <UiBadge variant="secondary">31 primitives</UiBadge>
-          <UiBadge variant="outline">AGPL-3.0</UiBadge>
+          <UiBadge variant="secondary">Monochrome Zinc</UiBadge>
+          <UiBadge variant="secondary">34 primitives</UiBadge>
+          <UiBadge variant="outline">GPL-3.0</UiBadge>
         </div>
       </section>
 
@@ -591,6 +598,44 @@ const chartActive = ref(false)
         </div>
       </section>
 
+      <!-- Components: IslandCard / SelectField / ColorField -->
+      <section class="mb-12">
+        <h2 class="mb-4 text-lg font-semibold tracking-tight">IslandCard / SelectField / ColorField</h2>
+        <div class="grid gap-4 md:grid-cols-3">
+          <UiIslandCard variant="section" divided hoverable>
+            <template #header>Island Card (section)</template>
+            <p class="text-xs text-[var(--text-secondary)]">
+              悬浮岛卡片原语，继承全局材质与发丝边界（12px 圆角）。
+            </p>
+          </UiIslandCard>
+          <UiIslandCard variant="raised" divided>
+            <template #header>Select Field</template>
+            <UiSelectField
+              v-model="selectFieldVal"
+              aria-label="Theme preset"
+              :options="[
+                { value: 'monochrome', label: 'Monochrome Zinc' },
+                { value: 'island', label: 'Island Surface' },
+                { value: 'immersive', label: 'Immersive Canvas' },
+              ]"
+            />
+          </UiIslandCard>
+          <UiIslandCard variant="raised" divided>
+            <template #header>Color Field</template>
+            <UiColorField
+              :hue="240"
+              :saturation="colorSat"
+              :lightness="colorLight"
+              label="Accent color"
+              saturation-label="Saturation"
+              lightness-label="Lightness"
+              @update:saturation="colorSat = $event"
+              @update:lightness="colorLight = $event"
+            />
+          </UiIslandCard>
+        </div>
+      </section>
+
       <!-- Components: Background preview -->
       <section class="mb-12">
         <h2 class="mb-4 text-lg font-semibold tracking-tight">Background preview</h2>
@@ -616,7 +661,7 @@ const chartActive = ref(false)
 
       <!-- Footer -->
       <footer class="border-t border-[var(--border-muted)] pt-6 text-center text-xs text-[var(--text-muted)]">
-        @tinadec/ui · TinadecUI · 31 primitives · Vapor 5 个 · 与官网同版本 Vue 3.6
+        @tinadec/ui · TinadecUI · Monochrome Zinc · 34 primitives · Vue 3.6
       </footer>
     </main>
   </div>

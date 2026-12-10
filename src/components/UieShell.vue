@@ -4,14 +4,14 @@ import AppHeader from '@/components/AppHeader.vue'
 import { useUie } from './useUie'
 
 // The Uie store is a module singleton; this component reads it.
-const wb = useUie()
+const uie = useUie()
 </script>
 
-<template vapor>
+<template>
   <main class="shell">
     <div class="top-drag-bar" />
     <AppHeader />
-    <UieCanvas />
+    <slot><UieCanvas /></slot>
   </main>
 </template>
 

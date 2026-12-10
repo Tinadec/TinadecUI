@@ -1,7 +1,8 @@
-// TinadecUI — shadcn-style UI primitives (Ui*).
-// Reused from TinadecOffice apps/desktop/src/components/ui (excludes the
-// desktop-coupled `panel-style-control.vue`; `@/lib/utils` imports rewritten
-// to `../../lib/utils`).
+// TinadecUI — shadcn-style UI primitives (Ui*) & conversation primitives.
+// Synced from TinadecOffice apps/desktop/src/components/ui (excludes the
+// desktop-coupled `panel-style-control.vue` & `UpdateReminderIsland.vue`;
+// `@/lib/*` imports rewritten to relative paths and desktop `@/i18n` calls
+// replaced with standalone fallback strings).
 
 export { default as UiAlert } from './alert.vue'
 export { default as UiAvatar } from './avatar.vue'
@@ -14,9 +15,12 @@ export { default as UiCard } from './card.vue'
 export { default as UiChart } from './chart.vue'
 export { default as UiCheckbox } from './checkbox.vue'
 export { default as UiCollapsible } from './collapsible.vue'
+export { default as UiColorField } from './color-field.vue'
 export { default as UiCommand } from './command.vue'
 export { default as UiDropdownMenu } from './dropdown-menu.vue'
+export { default as UiInfoTip } from './InfoTip.vue'
 export { default as UiInput } from './input.vue'
+export { default as UiIslandCard } from './island-card.vue'
 export { default as UiLabel } from './label.vue'
 export { default as UiMenubar } from './menubar.vue'
 export { default as UiPagination } from './pagination.vue'
@@ -24,6 +28,7 @@ export { default as UiPopover } from './popover.vue'
 export { default as UiProgress } from './progress.vue'
 export { default as UiScrollArea } from './scroll-area.vue'
 export { default as UiSelect } from './select.vue'
+export { default as UiSelectField, type SelectFieldOption } from './select-field.vue'
 export { default as UiSeparator } from './separator.vue'
 export { default as UiSheet } from './sheet.vue'
 export { default as UiSkeleton } from './skeleton.vue'
@@ -35,3 +40,11 @@ export { default as UiToggle } from './toggle.vue'
 export { default as UiToggleGroup } from './toggle-group.vue'
 export { default as UiTooltip } from './tooltip.vue'
 
+// --- Conversation primitives (reka-ui + cva) ---
+export * from './attachment'
+export * from './bubble'
+export * from './collapsible'
+export * from './marker'
+export * from './message'
+export * from './message-scroller'
+export * from './spinner'

@@ -1,7 +1,7 @@
 import type { UieLayoutSnapshot, UiePageId } from '../types'
 import type { LayoutAdapter, LayoutStorageBlob } from './types'
 import { pageKey, workspaceKey } from './types'
-import { writeScopeFor } from '../scope'
+import { layoutProjectFor, writeScopeFor } from '../scope'
 import type { LayoutScope } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -10,6 +10,7 @@ import type { LayoutScope } from '../types'
 // ---------------------------------------------------------------------------
 
 export interface LayerStore {
+  resolveSpace(sessionId: string): UieLayoutSnapshot | null
   /** Resolve the effective snapshot for the current page/project. */
   resolveSnapshot(pageId: UiePageId, activeProjectId: string | null): UieLayoutSnapshot | null
   /** Save a snapshot to the current write scope (project-scoped when active). */
@@ -60,8 +61,9 @@ export function createLayerStore(adapter: LayoutAdapter): LayerStore {
 
   function resolveSnapshot(pageId: UiePageId, activeProjectId: string | null): UieLayoutSnapshot | null {
     // Most specific valid wins: workspace-page > page > global (per-page) > null.
-    if (activeProjectId) {
-      const ws = blob.workspaceByKey?.[workspaceKey(activeProjectId, pageId)]
+    const projectId = layoutProjectFor(pageId, activeProjectId)
+    if (projectId) {
+      const ws = blob.workspaceByKey?.[workspaceKey(projectId, pageId)]
       if (ws) return ws
     }
     const page = blob.pageByPageId?.[pageId]
@@ -72,6 +74,12 @@ export function createLayerStore(adapter: LayoutAdapter): LayerStore {
   }
 
   function saveSnapshot(snapshot: UieLayoutSnapshot, activeProjectId: string | null): void {
+    if (snapshot.space) {
+      if (snapshot.space.sessionId.startsWith('draft:')) return
+      blob.sessionBySessionId = { ...blob.sessionBySessionId, [snapshot.space.sessionId]: snapshot }
+      scheduleSave()
+      return
+    }
     const scope = writeScopeFor(snapshot.pageId, activeProjectId)
     setSnapshot(scope, snapshot, blob)
     scheduleSave()
@@ -96,7 +104,10 @@ export function createLayerStore(adapter: LayoutAdapter): LayerStore {
     scheduleSave()
   }
 
-  return { resolveSnapshot, saveSnapshot, saveAsGlobal, saveAsPage, resetWorkspace, hydrate, flush }
+  return { resolveSpace: (id) => {
+    const saved = blob.sessionBySessionId?.[id]
+    return saved?.pageId === 'home' && saved.space?.sessionId === id ? saved : null
+  }, resolveSnapshot, saveSnapshot, saveAsGlobal, saveAsPage, resetWorkspace, hydrate, flush }
 }
 
 // --- Internal blob accessors ---
