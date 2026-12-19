@@ -3,8 +3,8 @@
 @import "@tinadec/ui/styles/tokens.css";
 
 /* Collect primitive classes from the @tinadec/ui sources (Tailwind v4 does not
-   scan node_modules by default; here the package root is ../src). */
-@source "../src";
+   scan node_modules by default; here the package root is ../../src). */
+@source "../../src";
 
 html {
   scroll-behavior: smooth;

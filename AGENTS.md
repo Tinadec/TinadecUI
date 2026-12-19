@@ -1,64 +1,56 @@
-# TinadecUI — UI Engineering Suite
+# TinadecUI — Multi-Framework UI Engineering Suite
 
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-20
 
-TinadecUI is the UI-engineering home inside TinadecOffice. Consumers (`apps/desktop`, `apps/web`) import it as `@tinadec/ui` — a registered alias in both packages' `vite.config.ts` and `tsconfig.json` that resolves to `apps/TinadecUI/src/index.ts`. Both consumers also map `@` → `apps/desktop/src`, so TinadecUI files may reference app code via `@/` and it resolves under every consumer. The boundary is a module home + public barrel, not a build-isolated library.
+TinadecUI provides the unified **Pure Monochrome Zinc** design system and component libraries across two runtimes in one repository:
 
-## Standalone display repo (synced 2026-12-10 — v0.2.0)
-
-`C:\git\agent\TinadecUI` is the standalone display/distribution surface for external consumers (e.g. the Tinadec official website at `C:\git\agent\TinadecOfficalWeb`). Source of truth stays in TinadecOffice; the standalone copy carries 35 `Ui*` primitives (including `UiIslandCard`, `UiSelectField`, `UiColorField`, `UiInfoTip` + `ui-transition.ts` + `lib/dropdownPlacement.ts` + `lib/utils.ts` + logo assets), 7 conversation primitive families (`attachment`, `bubble`, `collapsible`, `marker`, `message`, `message-scroller`, `spinner` + `conversation-primitives.css`, powered by `reka-ui`), and the full pure-TS UIE + Spatial Canvas Multiplayer Engine (`spatial`, `spatialDocument`, `spatialFractionalIndex`, `spatialLayout`, `spatialRouting`, `spatialSmartGuides`). `tokens.css` and `design.md` are synced to TinadecOffice's pure monochrome neutral Zinc palette (`apps/desktop/src/styles.css` + `DESIGN.md` + `docs/uie-visual-layer-spec.md`). The standalone repo uses Vue 3.6.0-rc.17 + `vue-shim` + `vaporInteropPlugin`; see its `README.md`/`design.md`.
+- **`vue/`** (`@tinadec/ui`): Vue 3.6 (with Vapor SFC runtime) + TypeScript UI primitives, conversation primitives, and pure-TS UIE / Spatial Canvas engine.
+- **`mygo/`** (`github.com/Tinadec/TinadecUI/mygo`): Pure Go (`CGO_ENABLED=0`) native UI component library built on `github.com/egoist/mygo`.
 
 ## Structure
 
-```
-apps/TinadecUI/
-├── package.json      # @tinadec/ui (private; no standalone build — consumers resolve @/)
-├── tsconfig.json     # mirrors desktop; @/* → ../desktop/src/*
+```text
+TinadecUI/
+├── README.md        # Multi-framework overview
+├── design.md        # Shared Pure Monochrome Zinc design specification
 ├── AGENTS.md
-└── src/
-    ├── index.ts      # public barrel — re-export each module's public surface
-    ├── engine/       # TinadecUIE — the Engine module (pure-TS layout engine + persistence)
-    └── components/   # the Components module — the Vue UI library
+├── LICENSE
+├── vue/             # @tinadec/ui (Vue 3.6 + TypeScript)
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── vitest.config.ts
+│   ├── .npmrc
+│   ├── README.md
+│   ├── src/
+│   │   ├── index.ts
+│   │   ├── engine/       # Pure-TS, DOM-free layout & spatial canvas engine
+│   │   ├── components/   # Vue UI library (Uie*, Ui*, conversation primitives)
+│   │   ├── lib/
+│   │   ├── styles/
+│   │   ├── assets/
+│   │   └── types/
+│   └── demo/             # Interactive gallery (Vite, port 5191)
+└── mygo/            # github.com/Tinadec/TinadecUI/mygo (Pure Go)
+    ├── go.mod
+    ├── go.sum
+    ├── README.md
+    ├── *.go
+    └── *_test.go
 ```
-
-## The three modules
-
-TinadecUI organizes UI engineering into three modules (the user's framing):
-
-| Module | Role | Location |
-|--------|------|----------|
-| **Engine (TinadecUIE)** | Deterministic layout authority — the pure-TS, DOM-free layout engine (types/commands/reducer/undoStack/scope/registry/presets/repair/constraints/commandBus/instancePool/dockDrop) + versioned persistence (layerStore/migrate). Owns layout state; all mutations go through `commandBus.dispatch`. | `src/engine/` |
-| **Components** | The Vue UI library: render components (`UieShell`/`UieCanvas`/`UieColumn`/`UieStack`/`UieDock`/`UieCardHost`/`UieCardFrame` + `uie-card-fill.css`), the reactive store (`useUie`/`initUie`), and the card registry (`src/components/cards/`). Depends on the engine **one-way**. | `src/components/` |
-| **Rendering** | Page/surface rendering & transitions that compose the engine. | future: `src/rendering/` |
-
-## Dock (multi-pane split)
-
-The feature/right column supports **dock splits** — recursive binary split trees of panes (`UieColumn.dock`, mutually exclusive with `primary/secondary`). Users drag a tab to a pane edge to split (row/column) or to a pane center to merge; a single collapsed rail collects every pane's feature icons.
-
-- Engine: `engine/types.ts` (`UieDockNode`/`UieDockGeometry`), `engine/reducer.ts` (commands `splitDockPane`/`mergeDockPane`/`mergeDockColumn`/`moveCardToDockPane`/`resizeDockSplit`, tree helpers, `findInstanceLocation` with `paneId`), `engine/constraints.ts` (`flattenDock`), `engine/repair.ts` (`repairDock`), `engine/dockDrop.ts` (drop-zone pure function).
-- Components: `components/UieDock.vue` (flat pane/divider/overlay rendering), `UieStack.vue` (`paneId`/`paneMain` + split-pane minimal tab bar + merge button), `BrowserTabBar.vue` (shared drag source via `@/composables/useDockDrag`), `UieColumn.vue` (virtual main-pane drop rect before the first split; collapsed rail collects all dock panes' icons).
-- Invariants: exactly one `main` pane hosting `homePicker`; non-main panes are never empty; collapsing to a single main pane normalizes `dock` back to `null` (stacks restored).
-- **Window-stacking overlay**: a float right feature column (hosts `homePicker`) wider than the center's comfort width (`MIN_CHAT_COMFORT_WIDTH`, the composer no-wrap threshold) floats over the chat instead of squeezing it — `computeGeometry` marks `degraded.overlayRight` + `ColumnGeometry.overlay`, clamps the panel so `MIN_OVERLAY_STRIP` of chat stays visible, and `UieColumn` renders it at a higher z-index. Drag ceiling is `maxOverlayColumnWidth`. Visual-only, never written back.
-- `snapshot.version` stays **1**: `dock` is an optional additive field; old persisted snapshots (no `dock`) load unchanged via `repairLayout`, so no `migrate.ts` bump is required.
 
 ## Module boundary rules
 
-- **Engine core is pure TS and DOM-free.** Do not add Vue/DOM imports to `engine/types/commands/reducer/undoStack/scope/registry/presets/repair/constraints/commandBus/instancePool`.
-- **Dependency direction is Components → Engine (one-way).** Components read `useUie()`/types and dispatch commands; the engine never imports Vue components or `useUie`.
-- **Persistence** (`engine/persistence/`) is part of the Engine module (storage logic, not UI); it stays DOM-free and writes through Electron `layoutStore.cjs` → `userData/workbench-layout.json`.
-- All layout mutations go through `commandBus.dispatch({ command, source, expectedRevision })`; `ai` source is reserved/rejected.
-- Persistence format is versioned; changing snapshot shape requires a `migrate.ts` bump.
-- Vapor: Components-module SFCs are `<template vapor>`; keep `apps/desktop/src/vapor/` registries in sync when adding/renaming components or cards.
+### `vue/`
+- **Engine core (`vue/src/engine/`) is pure TS and DOM-free.** Do not add Vue/DOM imports to the engine core.
+- **Dependency direction is Components → Engine (one-way).**
+- Keep `vue/.npmrc` (`legacy-peer-deps=true`) for `@lucide/vue` compatibility with Vue `3.6.0-rc.17`.
+- Consumers importing from `TinadecUI` must point to `file:../TinadecUI/vue`.
 
-## Adding a new module
-1. Create `apps/TinadecUI/src/<module>/`.
-2. Export its public surface from `apps/TinadecUI/src/index.ts`.
-3. Add a row to the module table and this doc's structure tree.
-4. Document the module's `@/` app-code dependencies in this doc.
+### `mygo/`
+- **Pure Go (`CGO_ENABLED=0`)** — depends only on `github.com/egoist/mygo` and the Go standard library. Never import business/app domain models into `mygo/`.
+- All color, radius, height, typography, motion, and material values must flow through `Tokens`, `ApplyTheme`, and `design.md` constants.
+- Keep `mygo/` API compatible with `github.com/Tinadec/TinadecUI/mygo` consumers (e.g., `MyAwesomeIwb`).
 
-## Importing TinadecUI
-```ts
-// desktop or web renderer
-import { UieShell, initUie, buildUieRegistry, createLayerStore } from '@tinadec/ui'
-```
-`@tinadec/ui` is registered in `apps/desktop` and `apps/web` (vite alias + tsconfig paths → `../TinadecUI/src/index.ts`). When a TinadecUI file needs desktop app code (e.g. `@/api`, `@/controllers/*`), it uses `@/` — resolved to `apps/desktop/src` under both consumers. Tests run from `apps/TinadecUI` via `vitest` (see `vitest.config.ts`, which defines the same `@` alias).
+## Design sync
+
+`design.md` is the shared cross-runtime design specification synced from `TinadecOffice` (`apps/desktop/src/styles.css` + `DESIGN.md` + `docs/uie-visual-layer-spec.md`). Update `vue/src/styles/tokens.css`, `mygo/tokens.go`, and `design.md` together whenever core tokens change.

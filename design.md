@@ -1,6 +1,6 @@
 # TinadecUI — Design 规范（纯黑白单色 Zinc 体系）
 
-本文描述 `@tinadec/ui` 的最新设计规范、Token 体系与组件约定，**已与 `TinadecOffice`（`apps/desktop/src/styles.css`、`apps/desktop/DESIGN.md`、`docs/uie-visual-layer-spec.md`）保持同步**。全部 Token 集中在 `src/styles/tokens.css`，demo 画廊中可实时查看并切换亮/暗主题。
+本文描述 TinadecUI（`vue/` 与 `mygo/`）的最新设计规范、Token 体系与组件约定，**已与 `TinadecOffice`（`apps/desktop/src/styles.css`、`apps/desktop/DESIGN.md`、`docs/uie-visual-layer-spec.md`）保持同步**。Vue 端 Token 集中在 `vue/src/styles/tokens.css`（可在 `vue/demo` 画廊中实时查看并切换亮/暗主题），Go 端 Token 集中在 `mygo/tokens.go`。
 
 ---
 
@@ -16,7 +16,7 @@ TinadecUI 是一套**安静、克制、精准的技术指挥面**，遵循 **纯
 
 ## 2. 双层 Token 体系
 
-Token 分两层，全部以 CSS 变量定义于 `src/styles/tokens.css`：
+Token 分两层，全部以 CSS 变量定义于 `vue/src/styles/tokens.css`（Go 端对应 `mygo/tokens.go`）：
 
 1. **shadcn 基础层**（`--background` `--foreground` `--primary` `--secondary` `--muted` `--border` `--ring` `--radius` …）——通过 `@theme inline` 映射给 Tailwind v4 工具类。
 2. **Tinadec 语义层**（`--bg-*` `--surface-*` `--text-*` `--accent-*` `--border-*` `--shadow-*` `--control-height-*` `--radius-*` `--material-*`）——原语内部优先消费 `--surface-*` 与语义变量，禁止硬编码私有色值。
@@ -109,4 +109,4 @@ Token 分两层，全部以 CSS 变量定义于 `src/styles/tokens.css`：
 - **命名**：`Ui` + PascalCase（如 `UiButton`、`UiIslandCard`、`UiSelectField`、`UiColorField`、`UiDropdownMenu`）。
 - **变体管理**：通过 `class-variance-authority`（`cva`）声明 `variant` / `size`，统一消费 `--control-height-*`、`--radius-control*`、`--surface-*` 与 `--bg-primary-button` Token。
 - **弹层过渡**：下拉、Popover、Select、Sheet 统一通过 `UiTransition` 承载过渡动画。
-- **跨技术栈移植约定（如 `tinadec-ui-mygo`）**：原生框架（如 MyGo Native）只需映射本文第 2–5 节的纯黑白单色 Token、4px 栅格、控件高度/圆角常数与岛屿视觉规范，即可与 Web/Desktop 端保持完全一致的 Tinadec 视觉语言。
+- **跨技术栈同步约定（`mygo/`）**：本仓库内的 Go 原生实现（`github.com/Tinadec/TinadecUI/mygo`）直接映射本文第 2–5 节的纯黑白单色 Token、4px 栅格、控件高度/圆角常数与岛屿视觉规范，与 Vue 端保持完全一致的 Tinadec 视觉语言。
