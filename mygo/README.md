@@ -79,6 +79,15 @@ tinadecui.ApplyTheme(c, tokens)
 - **`tabs.go`**: `SegmentedTabs`, `SegmentedTabsControlled`.
 - **`avatar.go`**: `Initials`, `Avatar`, `AvatarWith`.
 - **`empty.go`**: `EmptyState`.
+- **`controls.go`**: `Checkbox`, `Switch`, `RadioGroup`, `Radio`, `Slider`, `Progress`, `NumberField`, `Skeleton`.
+- **`overlays.go`**: `Dialog`, `AlertDialog`, `Drawer` (`DrawerBottom`/`DrawerRight`/`DrawerLeft`/`DrawerTop`), `Popover`, `Tooltip`.
+- **`toast.go`**: `ToastTone`, `ToastCard`, `ToastViewport`.
+- **`inputs.go`**: `Kbd`, `KbdGroup`, `InputGroup`, `InputGroupAddon`, `ButtonGroup`, `PinInput`, `TagsInput`, `Field`.
+- **`disclosure.go`**: `Accordion`, `AccordionItem`, `Collapsible`, `StepperStep`, `Stepper`.
+- **`navigation.go`**: `Breadcrumb`, `Pagination`, `Alert`.
+- **`display.go`**: `Item`, `DataTableColumn`, `DataTable`, `AvatarGroup`.
+- **`ai_primitives.go`**: `CodeBlock`, `TraceStep`, `Trace`, `BubbleAlign`, `Bubble`, `Marker`.
+- **`advanced.go`**: `ContextMenuItem`, `ContextMenu`, `Combobox`, `CommandItem`, `CommandPalette`, `RangeCalendar`, `Select`, `AspectBox`.
 - **`icons.go`**: `ParseIcon` and built-in vector icons.
 
 ---
