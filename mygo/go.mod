@@ -2,7 +2,7 @@ module github.com/Tinadec/TinadecUI/mygo
 
 go 1.27.3
 
-require github.com/egoist/mygo v1.0.0-beta.11.0.20261211072930-c4e4f37e9c2d
+require github.com/egoist/mygo v1.0.0-beta.16
 
 require (
 	github.com/ebitengine/purego v0.11.1 // indirect
